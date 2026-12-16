@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#1f4e79">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الحضور">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>مسح الحضور</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap');
+* { box-sizing: border-box; }
+body { margin: 0; font-family: 'IBM Plex Sans Arabic', sans-serif; background: #f2f5f8; color: #1c2430; }
+.wrap { max-width: 520px; margin: 0 auto; padding: 12px; }
+h1 { font-size: 19px; margin: 6px 0 2px; }
+.clock { font-size: 15px; color: #52606d; margin-bottom: 10px; direction: ltr; text-align: right; }
+.card { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
+video { width: 100%; border-radius: 12px; background: #000; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.btn { font: inherit; font-size: 16px; font-weight: 700; padding: 11px 12px; border-radius: 10px; border: 1px solid #1f4e79; background: #1f4e79; color: #fff; cursor: pointer; width: 100%; }
+.btn.alt { background: #fff; color: #1f4e79; }
+.btn.warn { background: #fff; color: #9b4a00; border-color: #c47a1e; }
+.btn:disabled { opacity: .5; }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+.row > * { flex: 1; }
+input { font: inherit; font-size: 17px; padding: 10px; border-radius: 10px; border: 1px solid #b8c2cc; width: 100%; direction: ltr; text-align: right; }
+.result { white-space: pre-line; font-size: 17px; line-height: 1.6; font-weight: 700; padding: 14px; border-radius: 12px; text-align: center; margin-top: 10px; display: none; }
+.res-ok { background: #e7f6ec; color: #17603a; }
+.res-late { background: #fff4e0; color: #8a5200; }
+.res-dup { background: #fdecec; color: #9b1c1c; }
+.res-err { background: #fdecec; color: #9b1c1c; }
+.stats { font-size: 17px; font-weight: 600; text-align: center; }
+.stats small { display: block; font-weight: 400; color: #52606d; font-size: 14px; margin-top: 4px; }
+.note { font-size: 14px; color: #52606d; line-height: 1.6; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>مسح الحضور بالباركود</h1>
+  <div class="clock" id="clock"></div>
+
+  <div class="card hidden" id="keyCard">
+    <div class="note">أدخل المفتاح الخاص بك مرة واحدة. سيُحفظ في هذا الجهاز فقط.</div>
+    <div class="row">
+      <input type="password" id="keyInput" placeholder="المفتاح">
+      <button class="btn" onclick="saveKey()">حفظ</button>
+    </div>
+  </div>
+
+  <div id="app">
+    <div class="card">
+      <video id="v" playsinline muted></video>
+      <div class="row">
+        <button class="btn" id="startBtn" onclick="toggleCam()">تشغيل الكاميرا</button>
+      </div>
+      <div class="result" id="result"></div>
+    </div>
+
+    <div class="card">
+      <div class="note">إذا تعذّر المسح، اكتب الرقم الكامل المطبوع تحت الباركود:</div>
+      <div class="row">
+        <input type="number" id="manual" inputmode="numeric" placeholder="رقم الطالب">
+        <button class="btn alt" onclick="manualScan()">تسجيل</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stats" id="stats">جارٍ التحميل...</div>
+    </div>
+
+    <div class="card">
+      <div class="note">عند الانتهاء من الطابور أو الحصة، اضغط الزر أدناه ليُسجَّل كل من لم يُمسح باركوده غائباً.</div>
+      <div class="row">
+        <button class="btn warn" onclick="closeAbsent()">تسجيل الباقين غائبين</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <button class="btn alt" onclick="forgetKey()">تغيير المفتاح</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script>
+// رابط نشر الواجهة الخاصة بالجوال (النشر الثاني: الوصول لـ Anyone). المفتاح السري هو ما يحمي البيانات.
+var API_URL = 'ضع_رابط_نشر_الواجهة_هنا';
+var KEY_NAME = 'attendance_scan_key';
+var reader = null, camOn = false, busy = false, lastCode = '', lastAt = 0, cooldownUntil = 0;
+
+function tick() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('ar-SA', {
+    timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+}
+setInterval(tick, 1000); tick();
+
+function getKey() { try { return localStorage.getItem(KEY_NAME) || ''; } catch (e) { return ''; } }
+
+function showKeyCard(show) {
+  document.getElementById('keyCard').classList.toggle('hidden', !show);
+  document.getElementById('app').classList.toggle('hidden', show);
+}
+
+function saveKey() {
+  var k = document.getElementById('keyInput').value.trim();
+  if (!k) return;
+  localStorage.setItem(KEY_NAME, k);
+  document.getElementById('keyInput').value = '';
+  showKeyCard(false);
+  refreshState();
+}
+
+function forgetKey() {
+  localStorage.removeItem(KEY_NAME);
+  showKeyCard(true);
+}
+
+// طلب إلى واجهة جوجل. نرسل النص كـ text/plain لتجنب مشاكل المتصفح مع الطلبات المعقدة.
+function api(action, extra) {
+  var body = Object.assign({ key: getKey(), action: action }, extra || {});
+  return fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); });
+}
+
+function showResult(cls, text) {
+  var el = document.getElementById('result');
+  el.className = 'result ' + cls;
+  el.textContent = text;
+  el.style.display = 'block';
+}
+
+function refreshState() {
+  if (!getKey()) { showKeyCard(true); return; }
+  api('state').then(function (s) {
+    if (s.error) { handleError(s.error); return; }
+    if (!s.dayOk) {
+      document.getElementById('stats').textContent = 'اليوم الحالي ليس يوم دوام (الأحد إلى الخميس)';
+      return;
+    }
+    document.getElementById('stats').innerHTML =
+      'سُجّل اليوم ' + s.recorded + ' من ' + s.total + ' طالباً' +
+      '<small>الحضور حتى 06:45 صباحاً، وبعدها متأخر</small>';
+  }).catch(function () {
+    document.getElementById('stats').textContent = 'تعذّر الاتصال بالجدول. تأكد من الإنترنت.';
+  });
+}
+
+function handleError(msg) {
+  if (msg === 'المفتاح غير صحيح') { forgetKey(); showResult('res-err', msg); return; }
+  showResult('res-err', msg);
+}
+
+function toggleCam() {
+  if (camOn) { stopCam(); return; }
+  if (!window.ZXing) {
+    showResult('res-err', 'تعذّر تحميل مكتبة القراءة. تأكد من الإنترنت ثم أعد فتح التطبيق.');
+    return;
+  }
+  var hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  reader = new ZXing.BrowserMultiFormatReader(hints);
+  var constraints = { video: { facingMode: { ideal: 'environment' } }, audio: false };
+  reader.decodeFromConstraints(constraints, document.getElementById('v'), function (res) {
+    if (res) onCode(res.getText());
+  }).then(function () {
+    camOn = true;
+    document.getElementById('startBtn').textContent = 'إيقاف الكاميرا';
+  }).catch(function (err) {
+    showResult('res-err', 'تعذّر تشغيل الكاميرا: ' + (err && err.message ? err.message : err) +
+      '. تأكد من السماح للتطبيق بالكاميرا من إعدادات الجهاز، أو استخدم الإدخال اليدوي.');
+  });
+}
+
+function stopCam() {
+  if (reader) reader.reset();
+  camOn = false;
+  document.getElementById('startBtn').textContent = 'تشغيل الكاميرا';
+}
+
+function manualScan() {
+  var v = document.getElementById('manual').value.trim();
+  if (!v) return;
+  document.getElementById('manual').value = '';
+  onCode(v, true);
+}
+
+function onCode(text, force) {
+  var code = String(text).replace(/\D/g, '');
+  if (!code) return;
+  var now = Date.now();
+  if (busy) return;
+  if (!force && now < cooldownUntil) return;
+  if (!force && code === lastCode && now - lastAt < 5000) return;
+  lastCode = code; lastAt = now; busy = true;
+  showResult('res-ok', 'جارٍ التسجيل...');
+  api('scan', { code: code }).then(onResult).catch(function () {
+    busy = false;
+    showResult('res-err', 'تعذّر الاتصال بالجدول. تأكد من الإنترنت.');
+  });
+}
+
+function onResult(r) {
+  busy = false;
+  cooldownUntil = Date.now() + 1500;
+  if (r.error) {
+    handleError(r.error);
+  } else if (r.duplicate) {
+    showResult('res-dup', r.name + ' مسجّل مسبقاً (' + r.status + ')\nتم تجاهل هذا المسح');
+  } else if (r.status === 'متأخر') {
+    showResult('res-late', r.name + '\nمتأخر - وقت الدخول ' + r.time);
+  } else {
+    showResult('res-ok', r.name + '\nحاضر - ' + r.time);
+  }
+  refreshState();
+}
+
+function closeAbsent() {
+  if (!confirm('سيُسجَّل كل طالب لم يُمسح باركوده اليوم ولم يُسجَّل له شيء كغائب. هل تريد المتابعة؟')) return;
+  api('absent').then(function (r) {
+    if (r.error) { handleError(r.error); return; }
+    showResult('res-ok', 'تم تسجيل ' + r.count + ' طالب غائباً');
+    refreshState();
+  }).catch(function () {
+    showResult('res-err', 'تعذّر الاتصال بالجدول. تأكد من الإنترنت.');
+  });
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+
+if (!getKey()) showKeyCard(true); else refreshState();
+</script>
+</body>
+</html>
