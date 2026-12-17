@@ -212,8 +212,9 @@ function toggleCam() {
     scanTimer = setInterval(function () {
       if (!video.videoWidth) return;
       frames++;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      var scale = Math.min(1, 960 / video.videoWidth);
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       try {
         var lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
@@ -256,18 +257,35 @@ function scanPhoto(file) {
     showResult('res-err', 'تعذّر تحميل مكتبة القراءة. تأكد من الإنترنت ثم أعد فتح التطبيق.');
     return;
   }
-  var photoReader = new ZXing.BrowserMultiFormatReader(makeHints());
-  var url = URL.createObjectURL(file);
   setScanStatus('جارٍ قراءة الصورة...');
-  photoReader.decodeFromImageUrl(url).then(function (res) {
+  var img = new Image();
+  var url = URL.createObjectURL(file);
+  img.onload = function () {
+    var scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
     URL.revokeObjectURL(url);
-    setScanStatus('قُرئ: ' + res.getText());
-    onCode(res.getText(), true);
-  }).catch(function () {
+    try {
+      var lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+      var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
+      var photoReader = new ZXing.MultiFormatReader();
+      photoReader.setHints(makeHints());
+      var text = photoReader.decode(bmp).getText();
+      setScanStatus('قُرئ: ' + text);
+      onCode(text, true);
+    } catch (e) {
+      setScanStatus('');
+      showResult('res-err', 'لم أستطع قراءة الباركود من الصورة. التقط صورة أقرب وأوضح، أو اكتب الرقم يدوياً.');
+    }
+  };
+  img.onerror = function () {
     URL.revokeObjectURL(url);
     setScanStatus('');
-    showResult('res-err', 'لم أستطع قراءة الباركود من الصورة. التقط صورة أقرب وأوضح، أو اكتب الرقم يدوياً.');
-  });
+    showResult('res-err', 'تعذّر فتح الصورة. حاول التقاطها مرة أخرى.');
+  };
+  img.src = url;
 }
 
 // ===== التسجيل =====
