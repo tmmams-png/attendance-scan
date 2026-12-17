@@ -168,7 +168,12 @@ function toggleCam() {
   hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
   hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
   reader = new ZXing.BrowserMultiFormatReader(hints);
-  var constraints = { video: { facingMode: { ideal: 'environment' } }, audio: false };
+   var constraints = { audio: false, video: {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
+    focusMode: { ideal: 'continuous' }
+  } };
   reader.decodeFromConstraints(constraints, document.getElementById('v'), function (res) {
     if (res) onCode(res.getText());
   }).then(function () {
