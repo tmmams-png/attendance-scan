@@ -158,27 +158,69 @@ function handleError(msg) {
   showResult('res-err', msg);
 }
 
+var scanStream = null, scanTimer = null;
+
+function setScanStatus(text) {
+  var el = document.getElementById('scanStatus');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'scanStatus';
+    el.style.cssText = 'margin-top:8px;font-size:14px;color:#334155;text-align:center';
+    document.getElementById('v').parentNode.appendChild(el);
+  }
+  el.textContent = text;
+}
+
 function toggleCam() {
   if (camOn) { stopCam(); return; }
   if (!window.ZXing) {
     showResult('res-err', 'تعذّر تحميل مكتبة القراءة. تأكد من الإنترنت ثم أعد فتح التطبيق.');
     return;
   }
+  var video = document.getElementById('v');
   var hints = new Map();
   hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
   hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-  reader = new ZXing.BrowserMultiFormatReader(hints);
-   var constraints = { audio: false, video: {
+  var zreader = new ZXing.MultiFormatReader();
+  zreader.setHints(hints);
+
+  var canvas = document.createElement('canvas');
+  var ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  var constraints = { audio: false, video: {
     facingMode: { ideal: 'environment' },
     width: { ideal: 1920 },
-    height: { ideal: 1080 },
-    focusMode: { ideal: 'continuous' }
+    height: { ideal: 1080 }
   } };
-  reader.decodeFromConstraints(constraints, document.getElementById('v'), function (res) {
-    if (res) onCode(res.getText());
+
+  navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
+    scanStream = stream;
+    video.setAttribute('playsinline', '');
+    video.muted = true;
+    video.srcObject = stream;
+    return video.play();
   }).then(function () {
     camOn = true;
     document.getElementById('startBtn').textContent = 'إيقاف الكاميرا';
+    var frames = 0;
+    setScanStatus('الكاميرا تعمل، وجّهها نحو الباركود');
+    scanTimer = setInterval(function () {
+      if (!video.videoWidth) return;
+      frames++;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      try {
+        var lum = new ZXing.RGBLuminanceSource(img.data, canvas.width, canvas.height);
+        var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
+        var res = zreader.decode(bmp);
+        setScanStatus('قُرئ: ' + res.getText());
+        onCode(res.getText());
+      } catch (e) {
+        if (frames % 20 === 0) setScanStatus('يبحث عن الباركود... (إطارات: ' + frames + ')');
+      }
+    }, 200);
   }).catch(function (err) {
     showResult('res-err', 'تعذّر تشغيل الكاميرا: ' + (err && err.message ? err.message : err) +
       '. تأكد من السماح للتطبيق بالكاميرا من إعدادات الجهاز، أو استخدم الإدخال اليدوي.');
@@ -186,16 +228,13 @@ function toggleCam() {
 }
 
 function stopCam() {
-  if (reader) reader.reset();
   camOn = false;
+  if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+  if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
+  var v = document.getElementById('v');
+  if (v) v.srcObject = null;
   document.getElementById('startBtn').textContent = 'تشغيل الكاميرا';
-}
-
-function manualScan() {
-  var v = document.getElementById('manual').value.trim();
-  if (!v) return;
-  document.getElementById('manual').value = '';
-  onCode(v, true);
+  setScanStatus('');
 }
 
 function onCode(text, force) {
