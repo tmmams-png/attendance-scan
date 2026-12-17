@@ -2,346 +2,345 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<meta name="theme-color" content="#1f4e79">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="الحضور">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F4C5C">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
 <title>مسح الحضور</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap');
-* { box-sizing: border-box; }
-body { margin: 0; font-family: 'IBM Plex Sans Arabic', sans-serif; background: #f2f5f8; color: #1c2430; }
-.wrap { max-width: 520px; margin: 0 auto; padding: 12px; }
-h1 { font-size: 19px; margin: 6px 0 2px; }
-.clock { font-size: 15px; color: #52606d; margin-bottom: 10px; direction: ltr; text-align: right; }
-.card { background: #fff; border-radius: 14px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
-video { width: 100%; border-radius: 12px; background: #000; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
-.btn { font: inherit; font-size: 16px; font-weight: 700; padding: 11px 12px; border-radius: 10px; border: 1px solid #1f4e79; background: #1f4e79; color: #fff; cursor: pointer; width: 100%; }
-.btn.alt { background: #fff; color: #1f4e79; }
-.btn.warn { background: #fff; color: #9b4a00; border-color: #c47a1e; }
-.btn:disabled { opacity: .5; }
-.row { display: flex; gap: 8px; margin-top: 10px; }
-.row > * { flex: 1; }
-input { font: inherit; font-size: 17px; padding: 10px; border-radius: 10px; border: 1px solid #b8c2cc; width: 100%; direction: ltr; text-align: right; }
-.result { white-space: pre-line; font-size: 17px; line-height: 1.6; font-weight: 700; padding: 14px; border-radius: 12px; text-align: center; margin-top: 10px; display: none; }
-.res-ok { background: #e7f6ec; color: #17603a; }
-.res-late { background: #fff4e0; color: #8a5200; }
-.res-dup { background: #fdecec; color: #9b1c1c; }
-.res-err { background: #fdecec; color: #9b1c1c; }
-.scan-status { margin-top: 8px; font-size: 14px; color: #334155; text-align: center; min-height: 18px; }
-.stats { font-size: 17px; font-weight: 600; text-align: center; }
-.stats small { display: block; font-weight: 400; color: #52606d; font-size: 14px; margin-top: 4px; }
-.note { font-size: 14px; color: #52606d; line-height: 1.6; }
-.hidden { display: none; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif; background: #f3f7f8; color: #1d2a2e; font-size: 16px; }
+  header { background: #0F4C5C; color: #fff; padding: 14px 16px; text-align: center; font-weight: bold; font-size: 18px; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 12px; }
+  #camBox { position: relative; background: #000; border-radius: 14px; overflow: hidden; min-height: 200px; }
+  #v { width: 100%; display: block; }
+  #scanStatus { font-size: 14px; color: #555; margin: 8px 2px; min-height: 20px; text-align: center; }
+  .btn { display: block; width: 100%; padding: 14px; border: 0; border-radius: 14px; background: #0F4C5C; color: #fff; font-size: 17px; font-family: inherit; margin-top: 10px; cursor: pointer; text-align: center; }
+  .btn.light { background: #e8f4f6; color: #0F4C5C; }
+  .btn.warn { background: #b54708; }
+  .btn:disabled { opacity: .5; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row input { flex: 1; min-width: 0; padding: 12px; border: 1px solid #cfd8dc; border-radius: 12px; font-size: 17px; font-family: inherit; }
+  .row button { flex: 0 0 auto; padding: 12px 16px; border: 0; border-radius: 12px; background: #0F4C5C; color: #fff; font-size: 16px; font-family: inherit; }
+  #result { margin-top: 14px; padding: 16px; border-radius: 14px; background: #fff; min-height: 60px; text-align: center; line-height: 1.8; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  #result .big { font-size: 22px; font-weight: bold; }
+  #result.ok { background: #e7f6ee; color: #0b6b3a; }
+  #result.late { background: #fff4e5; color: #b54708; }
+  #result.dup { background: #fdecea; color: #b42318; }
+  #result.err { background: #fdecea; color: #b42318; }
+  #result.read { background: #eef4ff; color: #175cd3; }
+  #stats { margin-top: 12px; background: #fff; border-radius: 14px; padding: 12px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  #pending { display: none; margin-top: 10px; }
+  #photoIn { display: none; }
+  .hint { font-size: 13px; color: #6b7a7f; text-align: center; margin: 8px 2px; line-height: 1.6; }
 </style>
 </head>
 <body>
+<header>مسح الحضور بالباركود</header>
 <div class="wrap">
-  <h1>مسح الحضور بالباركود</h1>
-  <div class="clock" id="clock"></div>
 
-  <div class="card hidden" id="keyCard">
-    <div class="note">أدخل المفتاح الخاص بك مرة واحدة. سيُحفظ في هذا الجهاز فقط.</div>
-    <div class="row">
-      <input type="password" id="keyInput" placeholder="المفتاح">
-      <button class="btn" onclick="saveKey()">حفظ</button>
-    </div>
+  <div id="camBox">
+    <video id="v" autoplay playsinline muted></video>
+  </div>
+  <div id="scanStatus">اضغط «تشغيل الكاميرا» ثم وجّه الباركود نحو الكاميرا</div>
+
+  <button class="btn" id="startBtn" type="button">تشغيل الكاميرا</button>
+  <button class="btn light" id="photoBtn" type="button">التقاط صورة للباركود</button>
+  <input type="file" id="photoIn" accept="image/*" capture="environment">
+
+  <div id="pending">
+    <button class="btn warn" id="retryBtn" type="button">إعادة التسجيل</button>
   </div>
 
-  <div id="app">
-    <div class="card">
-      <video id="v" playsinline muted></video>
-      <div class="scan-status" id="scanStatus"></div>
-      <div class="row">
-        <button class="btn" id="startBtn" onclick="toggleCam()">تشغيل الكاميرا</button>
-      </div>
-      <div class="row">
-        <button class="btn alt" onclick="document.getElementById('photoIn').click()">التقاط صورة للباركود</button>
-      </div>
-      <input type="file" id="photoIn" accept="image/*" capture="environment" style="position:absolute;left:-9999px;opacity:0">
-      <div class="result" id="result"></div>
-    </div>
-
-    <div class="card">
-      <div class="note">إذا تعذّر المسح، اكتب الرقم الكامل المطبوع تحت الباركود:</div>
-      <div class="row">
-        <input type="number" id="manual" inputmode="numeric" placeholder="رقم الطالب">
-        <button class="btn alt" onclick="manualScan()">تسجيل</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="stats" id="stats">جارٍ التحميل...</div>
-    </div>
-
-    <div class="card">
-      <div class="note">عند الانتهاء من الطابور أو الحصة، اضغط الزر أدناه ليُسجَّل كل من لم يُمسح باركوده غائباً.</div>
-      <div class="row">
-        <button class="btn warn" onclick="closeAbsent()">تسجيل الباقين غائبين</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row">
-        <button class="btn alt" onclick="forgetKey()">تغيير المفتاح</button>
-      </div>
-    </div>
+  <div class="row">
+    <input id="manual" inputmode="numeric" placeholder="رقم الباركود أو رقم الطالب">
+    <button id="manualBtn" type="button">تسجيل</button>
   </div>
+
+  <div id="result"><span class="hint">النتيجة تظهر هنا</span></div>
+
+  <div id="stats">جارٍ التحميل...</div>
+  <button class="btn light" id="absentBtn" type="button">تسجيل الباقين غائبين</button>
+  <div class="hint">الصوت يحتاج أن يكون الجوال غير صامت (على الآيفون زر الصامت يكتم الصوت).</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-// رابط نشر الواجهة الخاصة بالجوال (النشر الثاني: الوصول لـ Anyone). المفتاح السري هو ما يحمي البيانات.
-var API_URL = 'https://script.google.com/macros/s/AKfycbxbImUaL72oC2HXbFaP1vQDSY-ruQKIBs2RZYusW_lt4BvzA9lWoFS2LVdTHYxq9IIV/exec';
-var KEY_NAME = 'attendance_scan_key';
-var camOn = false, busy = false, lastCode = '', lastAt = 0, cooldownUntil = 0;
+  var API_URL = 'https://script.google.com/macros/s/AKfycbxbImUaL72oC2HXbFaP1vQDSY-ruQKIBs2RZYusW_lt4BvzA9lWoFS2LVdTHYxq9IIV/exec';
+  var KEY_NAME = 'attendance_scan_key';
 
-function tick() {
-  document.getElementById('clock').textContent = new Date().toLocaleTimeString('ar-SA', {
-    timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', second: '2-digit'
-  });
-}
-setInterval(tick, 1000); tick();
+  var camOn = false, busy = false;
+  var lastCode = '', lastAt = 0, cooldownUntil = 0;
+  var pendingCode = '';
+  var camTimer = null, stream = null, reader = null;
+  var AC = null;
 
-function getKey() { try { return localStorage.getItem(KEY_NAME) || ''; } catch (e) { return ''; } }
-
-function showKeyCard(show) {
-  document.getElementById('keyCard').classList.toggle('hidden', !show);
-  document.getElementById('app').classList.toggle('hidden', show);
-}
-
-function saveKey() {
-  var k = document.getElementById('keyInput').value.trim();
-  if (!k) return;
-  localStorage.setItem(KEY_NAME, k);
-  document.getElementById('keyInput').value = '';
-  showKeyCard(false);
-  refreshState();
-}
-
-function forgetKey() {
-  localStorage.removeItem(KEY_NAME);
-  showKeyCard(true);
-}
-
-// طلب إلى واجهة جوجل. نرسل النص كـ text/plain لتجنب مشاكل المتصفح مع الطلبات المعقدة.
-function api(action, extra) {
-  var body = Object.assign({ key: getKey(), action: action }, extra || {});
-  return fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(body)
-  }).then(function (r) { return r.json(); });
-}
-
-function showResult(cls, text) {
-  var el = document.getElementById('result');
-  el.className = 'result ' + cls;
-  el.textContent = text;
-  el.style.display = 'block';
-}
-
-function setScanStatus(text) {
-  document.getElementById('scanStatus').textContent = text;
-}
-
-function refreshState() {
-  if (!getKey()) { showKeyCard(true); return; }
-  api('state').then(function (s) {
-    if (s.error) { handleError(s.error); return; }
-    if (!s.dayOk) {
-      document.getElementById('stats').textContent = 'اليوم الحالي ليس يوم دوام (الأحد إلى الخميس)';
-      return;
-    }
-    document.getElementById('stats').innerHTML =
-      'سُجّل اليوم ' + s.recorded + ' من ' + s.total + ' طالباً' +
-      '<small>الحضور حتى 06:45 صباحاً، وبعدها متأخر</small>';
-  }).catch(function () {
-    document.getElementById('stats').textContent = 'تعذّر الاتصال بالجدول. تأكد من الإنترنت.';
-  });
-}
-
-function handleError(msg) {
-  if (msg === 'المفتاح غير صحيح') { forgetKey(); showResult('res-err', msg); return; }
-  showResult('res-err', msg);
-}
-
-// ===== القراءة =====
-var scanStream = null, scanTimer = null;
-
-function makeHints() {
-  var hints = new Map();
-  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
-  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-  return hints;
-}
-
-// قراءة مباشرة من بث الكاميرا
-function toggleCam() {
-  if (camOn) { stopCam(); return; }
-  if (!window.ZXing) {
-    showResult('res-err', 'تعذّر تحميل مكتبة القراءة. تأكد من الإنترنت ثم أعد فتح التطبيق.');
-    return;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
   }
-  var video = document.getElementById('v');
-  var zreader = new ZXing.MultiFormatReader();
-  zreader.setHints(makeHints());
 
-  var canvas = document.createElement('canvas');
-  var ctx = canvas.getContext('2d', { willReadFrequently: true });
+  /* ---------- الأصوات ---------- */
 
-  var constraints = { audio: false, video: {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1920 },
-    height: { ideal: 1080 }
-  } };
-
-  navigator.mediaDevices.getUserMedia(constraints).then(function (stream) {
-    scanStream = stream;
-    video.setAttribute('playsinline', '');
-    video.muted = true;
-    video.srcObject = stream;
-    return video.play();
-  }).then(function () {
-    camOn = true;
-    document.getElementById('startBtn').textContent = 'إيقاف الكاميرا';
-    var frames = 0;
-    setScanStatus('الكاميرا تعمل، وجّهها نحو الباركود');
-    scanTimer = setInterval(function () {
-      if (!video.videoWidth) return;
-      frames++;
-      var scale = Math.min(1, 960 / video.videoWidth);
-      canvas.width = Math.round(video.videoWidth * scale);
-      canvas.height = Math.round(video.videoHeight * scale);
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      try {
-        var lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
-        var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
-        var res = zreader.decode(bmp);
-        setScanStatus('قُرئ: ' + res.getText());
-        onCode(res.getText());
-      } catch (e) {
-        if (frames % 20 === 0) {
-          if (e && e.name && e.name !== 'NotFoundException') setScanStatus('خطأ في القراءة: ' + e.name);
-          else setScanStatus('يبحث عن الباركود... (إطارات: ' + frames + ')');
-        }
-      }
-    }, 200);
-  }).catch(function (err) {
-    showResult('res-err', 'تعذّر تشغيل الكاميرا: ' + (err && err.message ? err.message : err) +
-      '. تأكد من السماح للتطبيق بالكاميرا من إعدادات الجهاز، أو استخدم الإدخال اليدوي.');
-  });
-}
-
-function stopCam() {
-  camOn = false;
-  if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
-  if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
-  var v = document.getElementById('v');
-  if (v) v.srcObject = null;
-  document.getElementById('startBtn').textContent = 'تشغيل الكاميرا';
-  setScanStatus('');
-}
-
-// قراءة الباركود من صورة ملتقطة بالكاميرا الأصلية
-document.getElementById('photoIn').addEventListener('change', function () {
-  var input = this;
-  if (input.files && input.files[0]) scanPhoto(input.files[0]);
-  input.value = '';
-});
-
-function scanPhoto(file) {
-  if (!window.ZXing) {
-    showResult('res-err', 'تعذّر تحميل مكتبة القراءة. تأكد من الإنترنت ثم أعد فتح التطبيق.');
-    return;
-  }
-  setScanStatus('جارٍ قراءة الصورة...');
-  var img = new Image();
-  var url = URL.createObjectURL(file);
-  img.onload = function () {
-    var scale = Math.min(1, 1280 / Math.max(img.width, img.height));
-    var canvas = document.createElement('canvas');
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    URL.revokeObjectURL(url);
+  // يُفعَّل السياق الصوتي عند أول ضغطة من المستخدم (شرط المتصفح)
+  function audio() {
     try {
-      var lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
-      var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
-      var photoReader = new ZXing.MultiFormatReader();
-      photoReader.setHints(makeHints());
-      var text = photoReader.decode(bmp).getText();
-      setScanStatus('قُرئ: ' + text);
-      onCode(text, true);
-    } catch (e) {
-      setScanStatus('');
-      showResult('res-err', 'لم أستطع قراءة الباركود من الصورة. التقط صورة أقرب وأوضح، أو اكتب الرقم يدوياً.');
-    }
-  };
-  img.onerror = function () {
-    URL.revokeObjectURL(url);
-    setScanStatus('');
-    showResult('res-err', 'تعذّر فتح الصورة. حاول التقاطها مرة أخرى.');
-  };
-  img.src = url;
-}
-
-// ===== التسجيل =====
-function onCode(text, force) {
-  var code = String(text).replace(/\D/g, '');
-  if (!code) return;
-  var now = Date.now();
-  if (busy) return;
-  if (!force && now < cooldownUntil) return;
-  if (!force && code === lastCode && now - lastAt < 5000) return;
-  lastCode = code; lastAt = now; busy = true;
-  showResult('res-ok', 'جارٍ التسجيل...');
-  api('scan', { code: code }).then(onResult).catch(function () {
-    busy = false;
-    showResult('res-err', 'تعذّر الاتصال بالجدول. تأكد من الإنترنت.');
-  });
-}
-
-function onResult(r) {
-  busy = false;
-  cooldownUntil = Date.now() + 1500;
-  if (r.error) {
-    handleError(r.error);
-  } else if (r.duplicate) {
-    showResult('res-dup', r.name + ' مسجّل مسبقاً (' + r.status + ')\nتم تجاهل هذا المسح');
-  } else if (r.status === 'متأخر') {
-    showResult('res-late', r.name + '\nمتأخر - وقت الدخول ' + r.time);
-  } else {
-    showResult('res-ok', r.name + '\nحاضر - ' + r.time);
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+      return AC;
+    } catch (e) { return null; }
   }
-  refreshState();
-}
 
-function manualScan() {
-  var v = document.getElementById('manual').value.trim();
-  if (!v) return;
-  document.getElementById('manual').value = '';
-  onCode(v, true);
-}
+  function tone(freq, start, dur, type, vol) {
+    var ac = audio();
+    if (!ac) return;
+    var osc = ac.createOscillator();
+    var gain = ac.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, ac.currentTime + start);
+    gain.gain.exponentialRampToValueAtTime(vol || 0.3, ac.currentTime + start + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + start + dur);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(ac.currentTime + start);
+    osc.stop(ac.currentTime + start + dur + 0.02);
+  }
 
-function closeAbsent() {
-  if (!confirm('سيُسجَّل كل طالب لم يُمسح باركوده اليوم ولم يُسجَّل له شيء كغائب. هل تريد المتابعة؟')) return;
-  api('absent').then(function (r) {
-    if (r.error) { handleError(r.error); return; }
-    showResult('res-ok', 'تم تسجيل ' + r.count + ' طالب غائباً');
-    refreshState();
-  }).catch(function () {
-    showResult('res-err', 'تعذّر الاتصال بالجدول. تأكد من الإنترنت.');
+  // قراءة الباركود: نقرة قصيرة
+  function soundRead() { tone(1800, 0, 0.06, 'square', 0.2); }
+  // تم التسجيل (حاضر أو متأخر): نغمتان صاعدتان
+  function soundOk() { tone(880, 0, 0.12, 'sine', 0.35); tone(1320, 0.14, 0.18, 'sine', 0.35); }
+  // مسجّل من قبل: ثلاث نغمات منخفضة
+  function soundDup() { tone(420, 0, 0.18, 'triangle', 0.4); tone(420, 0.25, 0.18, 'triangle', 0.4); tone(330, 0.5, 0.3, 'triangle', 0.4); }
+  // قُرئ ولم يُسجَّل: صوت تنبيه طويل
+  function soundFail() { tone(260, 0, 0.35, 'sawtooth', 0.3); tone(260, 0.45, 0.35, 'sawtooth', 0.3); tone(220, 0.9, 0.5, 'sawtooth', 0.3); }
+
+  function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+  /* ---------- المفتاح ---------- */
+
+  function getKey() {
+    var k = '';
+    try { k = localStorage.getItem(KEY_NAME) || ''; } catch (e) {}
+    if (!k) {
+      k = (prompt('أدخل مفتاح الماسح (يُحفظ في هذا الجوال مرة واحدة):') || '').trim();
+      if (k) { try { localStorage.setItem(KEY_NAME, k); } catch (e) {} }
+    }
+    return k;
+  }
+
+  function clearKey() { try { localStorage.removeItem(KEY_NAME); } catch (e) {} }
+
+  /* ---------- الاتصال بالجدول ---------- */
+
+  function post(action, extra) {
+    var key = getKey();
+    if (!key) return Promise.reject(new Error('لم يُدخل المفتاح'));
+    var body = Object.assign({ key: key, action: action }, extra || {});
+    return fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.error && /مفتاح/.test(j.error)) clearKey();
+      return j;
+    });
+  }
+
+  /* ---------- عرض النتائج ---------- */
+
+  function showResult(cls, big, lines) {
+    var box = $('result');
+    box.className = cls;
+    box.innerHTML = '<div class="big">' + esc(big) + '</div>' +
+      lines.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
+  }
+
+  function setStatus(t) { $('scanStatus').textContent = t; }
+
+  function refreshStats() {
+    post('state').then(function (s) {
+      if (s.error) { $('stats').textContent = s.error; return; }
+      if (!s.dayOk) { $('stats').textContent = 'اليوم ليس يوم دوام'; return; }
+      $('stats').textContent = 'سُجّل ' + s.recorded + ' من ' + s.total + ' طالباً';
+    }).catch(function () { $('stats').textContent = 'تعذّر الاتصال بالجدول'; });
+  }
+
+  /* ---------- التسجيل ---------- */
+
+  // يرسل الكود للجدول، ويعطي الصوت المناسب لكل حالة
+  function register(code) {
+    if (busy) return;
+    var now = Date.now();
+    if (code === lastCode && now - lastAt < 5000) return;   // نفس الكود خلال 5 ثوان
+    busy = true;
+    showResult('read', 'جارٍ التسجيل...', [code]);
+
+    post('scan', { code: code }).then(function (r) {
+      busy = false;
+      if (r.error) {
+        pendingCode = code;
+        $('pending').style.display = 'block';
+        soundFail(); vibrate([200, 100, 200]);
+        showResult('err', 'لم يُسجَّل، أعد المحاولة', [code, r.error]);
+        return;
+      }
+      $('pending').style.display = 'none';
+      pendingCode = '';
+      lastCode = code; lastAt = Date.now();
+      if (r.duplicate) {
+        soundDup(); vibrate([120, 80, 120]);
+        showResult('dup', 'مسجّل من قبل', [r.name, r.grade + ' - شعبة ' + r.cls, 'الحالة: ' + r.status + (r.time ? ' | الدخول ' + r.time : '')]);
+      } else if (r.status === 'متأخر') {
+        soundOk(); vibrate(150);
+        showResult('late', 'متأخر', [r.name, r.grade + ' - شعبة ' + r.cls, 'وقت الدخول ' + r.time]);
+      } else {
+        soundOk(); vibrate(150);
+        showResult('ok', 'حاضر', [r.name, r.grade + ' - شعبة ' + r.cls]);
+      }
+      refreshStats();
+    }).catch(function (e) {
+      busy = false;
+      pendingCode = code;
+      $('pending').style.display = 'block';
+      soundFail(); vibrate([200, 100, 200]);
+      showResult('err', 'لم يُسجَّل، أعد المحاولة', [code, e.message || 'تعذّر الاتصال']);
+    });
+  }
+
+  // قُرئ الكود محلياً: نقرة أولاً ثم التسجيل
+  function onCode(text) {
+    var now = Date.now();
+    if (busy || now < cooldownUntil) return;
+    cooldownUntil = now + 1500;
+    soundRead(); vibrate(40);
+    register(String(text).trim());
+  }
+
+  $('retryBtn').addEventListener('click', function () {
+    if (pendingCode) register(pendingCode);
   });
-}
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(function () {});
-}
+  $('manualBtn').addEventListener('click', function () {
+    var v = $('manual').value.trim();
+    if (!v) return;
+    audio();
+    onCode(v);
+    $('manual').value = '';
+  });
+  $('manual').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('manualBtn').click(); });
 
-if (!getKey()) showKeyCard(true); else refreshState();
+  /* ---------- الكاميرا ---------- */
+
+  function makeHints() {
+    var hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    return hints;
+  }
+
+  function decodeCanvas(canvas) {
+    try {
+      if (!reader) {
+        reader = new ZXing.MultiFormatReader();
+        reader.setHints(makeHints());
+      }
+      var src = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+      var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src));
+      return reader.decode(bmp).getText();
+    } catch (e) { return ''; }
+  }
+
+  function startCam() {
+    audio();
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(function (s) {
+        stream = s;
+        var v = $('v');
+        v.srcObject = s;
+        v.play();
+        camOn = true;
+        $('startBtn').textContent = 'إيقاف الكاميرا';
+        setStatus('يبحث عن الباركود...');
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d');
+        camTimer = setInterval(function () {
+          if (!v.videoWidth || busy) return;
+          var scale = Math.min(1, 960 / v.videoWidth);
+          canvas.width = Math.round(v.videoWidth * scale);
+          canvas.height = Math.round(v.videoHeight * scale);
+          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+          var code = decodeCanvas(canvas);
+          if (code) onCode(code);
+        }, 200);
+      })
+      .catch(function (e) {
+        setStatus('تعذّر تشغيل الكاميرا: ' + (e.message || e.name) + ' — جرّب التقاط صورة');
+      });
+  }
+
+  function stopCam() {
+    clearInterval(camTimer); camTimer = null;
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null;
+    $('v').srcObject = null;
+    camOn = false;
+    $('startBtn').textContent = 'تشغيل الكاميرا';
+    setStatus('الكاميرا متوقفة');
+  }
+
+  $('startBtn').addEventListener('click', function () {
+    if (camOn) stopCam(); else startCam();
+  });
+
+  $('photoBtn').addEventListener('click', function () {
+    audio();
+    $('photoIn').click();
+  });
+
+  $('photoIn').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file) return;
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var canvas = document.createElement('canvas');
+      var scale = Math.min(1, 1280 / img.width);
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      var code = decodeCanvas(canvas);
+      if (code) {
+        cooldownUntil = 0;
+        onCode(code);
+      } else {
+        setStatus('لم يُقرأ الباركود من الصورة، جرّب صورة أقرب وأوضح');
+      }
+    };
+    img.src = url;
+  });
+
+  /* ---------- الغياب ---------- */
+
+  $('absentBtn').addEventListener('click', function () {
+    if (!confirm('تسجيل كل من لم يُسجَّل حضوره غائباً؟')) return;
+    audio();
+    $('absentBtn').disabled = true;
+    post('absent').then(function (r) {
+      $('absentBtn').disabled = false;
+      if (r.error) { alert(r.error); return; }
+      refreshStats();
+      showResult('ok', 'تم تسجيل الغياب', []);
+    }).catch(function (e) {
+      $('absentBtn').disabled = false;
+      alert('تعذّر الاتصال: ' + (e.message || e));
+    });
+  });
+
+  refreshStats();
 </script>
 </body>
 </html>
