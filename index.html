@@ -30,6 +30,7 @@ input { font: inherit; font-size: 17px; padding: 10px; border-radius: 10px; bord
 .res-late { background: #fff4e0; color: #8a5200; }
 .res-dup { background: #fdecec; color: #9b1c1c; }
 .res-err { background: #fdecec; color: #9b1c1c; }
+.scan-status { margin-top: 8px; font-size: 14px; color: #334155; text-align: center; min-height: 18px; }
 .stats { font-size: 17px; font-weight: 600; text-align: center; }
 .stats small { display: block; font-weight: 400; color: #52606d; font-size: 14px; margin-top: 4px; }
 .note { font-size: 14px; color: #52606d; line-height: 1.6; }
@@ -52,9 +53,14 @@ input { font: inherit; font-size: 17px; padding: 10px; border-radius: 10px; bord
   <div id="app">
     <div class="card">
       <video id="v" playsinline muted></video>
+      <div class="scan-status" id="scanStatus"></div>
       <div class="row">
         <button class="btn" id="startBtn" onclick="toggleCam()">تشغيل الكاميرا</button>
       </div>
+      <div class="row">
+        <button class="btn alt" onclick="document.getElementById('photoIn').click()">التقاط صورة للباركود</button>
+      </div>
+      <input type="file" id="photoIn" accept="image/*" capture="environment" style="position:absolute;left:-9999px;opacity:0">
       <div class="result" id="result"></div>
     </div>
 
@@ -90,7 +96,7 @@ input { font: inherit; font-size: 17px; padding: 10px; border-radius: 10px; bord
 // رابط نشر الواجهة الخاصة بالجوال (النشر الثاني: الوصول لـ Anyone). المفتاح السري هو ما يحمي البيانات.
 var API_URL = 'https://script.google.com/macros/s/AKfycbxbImUaL72oC2HXbFaP1vQDSY-ruQKIBs2RZYusW_lt4BvzA9lWoFS2LVdTHYxq9IIV/exec';
 var KEY_NAME = 'attendance_scan_key';
-var reader = null, camOn = false, busy = false, lastCode = '', lastAt = 0, cooldownUntil = 0;
+var camOn = false, busy = false, lastCode = '', lastAt = 0, cooldownUntil = 0;
 
 function tick() {
   document.getElementById('clock').textContent = new Date().toLocaleTimeString('ar-SA', {
@@ -137,6 +143,10 @@ function showResult(cls, text) {
   el.style.display = 'block';
 }
 
+function setScanStatus(text) {
+  document.getElementById('scanStatus').textContent = text;
+}
+
 function refreshState() {
   if (!getKey()) { showKeyCard(true); return; }
   api('state').then(function (s) {
@@ -158,19 +168,17 @@ function handleError(msg) {
   showResult('res-err', msg);
 }
 
+// ===== القراءة =====
 var scanStream = null, scanTimer = null;
 
-function setScanStatus(text) {
-  var el = document.getElementById('scanStatus');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'scanStatus';
-    el.style.cssText = 'margin-top:8px;font-size:14px;color:#334155;text-align:center';
-    document.getElementById('v').parentNode.appendChild(el);
-  }
-  el.textContent = text;
+function makeHints() {
+  var hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  return hints;
 }
 
+// قراءة مباشرة من بث الكاميرا
 function toggleCam() {
   if (camOn) { stopCam(); return; }
   if (!window.ZXing) {
@@ -178,11 +186,8 @@ function toggleCam() {
     return;
   }
   var video = document.getElementById('v');
-  var hints = new Map();
-  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128]);
-  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
   var zreader = new ZXing.MultiFormatReader();
-  zreader.setHints(hints);
+  zreader.setHints(makeHints());
 
   var canvas = document.createElement('canvas');
   var ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -210,15 +215,17 @@ function toggleCam() {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
       try {
-        var lum = new ZXing.RGBLuminanceSource(img.data, canvas.width, canvas.height);
+        var lum = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
         var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
         var res = zreader.decode(bmp);
         setScanStatus('قُرئ: ' + res.getText());
         onCode(res.getText());
       } catch (e) {
-        if (frames % 20 === 0) setScanStatus('يبحث عن الباركود... (إطارات: ' + frames + ')');
+        if (frames % 20 === 0) {
+          if (e && e.name && e.name !== 'NotFoundException') setScanStatus('خطأ في القراءة: ' + e.name);
+          else setScanStatus('يبحث عن الباركود... (إطارات: ' + frames + ')');
+        }
       }
     }, 200);
   }).catch(function (err) {
@@ -237,6 +244,33 @@ function stopCam() {
   setScanStatus('');
 }
 
+// قراءة الباركود من صورة ملتقطة بالكاميرا الأصلية
+document.getElementById('photoIn').addEventListener('change', function () {
+  var input = this;
+  if (input.files && input.files[0]) scanPhoto(input.files[0]);
+  input.value = '';
+});
+
+function scanPhoto(file) {
+  if (!window.ZXing) {
+    showResult('res-err', 'تعذّر تحميل مكتبة القراءة. تأكد من الإنترنت ثم أعد فتح التطبيق.');
+    return;
+  }
+  var photoReader = new ZXing.BrowserMultiFormatReader(makeHints());
+  var url = URL.createObjectURL(file);
+  setScanStatus('جارٍ قراءة الصورة...');
+  photoReader.decodeFromImageUrl(url).then(function (res) {
+    URL.revokeObjectURL(url);
+    setScanStatus('قُرئ: ' + res.getText());
+    onCode(res.getText(), true);
+  }).catch(function () {
+    URL.revokeObjectURL(url);
+    setScanStatus('');
+    showResult('res-err', 'لم أستطع قراءة الباركود من الصورة. التقط صورة أقرب وأوضح، أو اكتب الرقم يدوياً.');
+  });
+}
+
+// ===== التسجيل =====
 function onCode(text, force) {
   var code = String(text).replace(/\D/g, '');
   if (!code) return;
@@ -265,6 +299,13 @@ function onResult(r) {
     showResult('res-ok', r.name + '\nحاضر - ' + r.time);
   }
   refreshState();
+}
+
+function manualScan() {
+  var v = document.getElementById('manual').value.trim();
+  if (!v) return;
+  document.getElementById('manual').value = '';
+  onCode(v, true);
 }
 
 function closeAbsent() {
